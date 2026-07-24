@@ -1,0 +1,115 @@
+{
+  "schema_version": "medagent.skill_config.v1",
+  "skill_id": "ct_lung_mpr_predict",
+  "skill_name": "ct_lung_mpr_predict",
+  "skill_aliases": [
+    "ct-lung-mpr-predict"
+  ],
+  "skill_version": "1.0.1",
+  "task_type": "lung_mpr_dfs_predict",
+  "description": "Predict main MPR probability and optional DFS risk from patient clinical info, body composition metrics, and tumor radiomics score.",
+  "entrypoints": {
+    "patient_wrapper": "scripts/ct_lung_mpr_predict_wrapper.py",
+    "native_script": "scripts/run_predict.py"
+  },
+  "run_mode": "cli_args",
+  "phase": {
+    "default": "both",
+    "supported": [
+      "both"
+    ],
+    "description": "Main MPR prediction is patient-level and does not run per phase."
+  },
+  "arguments": {
+    "required": [
+      "--run-dir"
+    ],
+    "optional": [
+      "--patient-id",
+      "--run-id",
+      "--model",
+      "--sex",
+      "--age",
+      "--smoking-status",
+      "--pathology-type",
+      "--pd-l1-status",
+      "--height-cm",
+      "--pre-metrics-csv",
+      "--post-metrics-csv",
+      "--tumor-radiomics-score-json"
+    ]
+  },
+  "run_id": {
+    "source": "run_dir",
+    "pattern": "YYYYMMDD_HHMMSS_task_slug",
+    "regex": "^\\d{8}_\\d{6}_[a-z0-9_]+$",
+    "example": "20260613_110000_ct_lung_mpr_predict",
+    "phase_suffix_rule": {
+      "both": "run_id must not end with _pre or _post (patient-level only, no _pre/_post suffix)"
+    },
+    "strict": false
+  },
+  "inputs": [
+    {
+      "role": "clinical_info",
+      "source": "cli_arg",
+      "required": "baseline_minimum"
+    },
+    {
+      "role": "metrics_table",
+      "source": "cli_arg",
+      "required": "optional_for_more_complete_prediction"
+    },
+    {
+      "role": "tumor_radiomics_score_json",
+      "source": "cli_arg",
+      "required": "optional_for_full_prediction"
+    }
+  ],
+  "outputs": [
+    {
+      "role": "mpr_probability",
+      "path_template": "mpr_dfs_prediction.json",
+      "media_type": "application/json",
+      "downloadable": true
+    }
+  ],
+  "dependencies": [
+    "ct_bodycomp_metrics_thoracic",
+    "ct_lung_tumor_mpr_predict"
+  ],
+  "manifest": {
+    "schema_version": "medagent.skill_manifest.v1",
+    "status_values": [
+      "running",
+      "success",
+      "failed",
+      "cancelled"
+    ],
+    "monitoring": {
+      "file": "manifest.json",
+      "atomic_write": true,
+      "poll_fields": [
+        "status",
+        "summary",
+        "progress",
+        "steps",
+        "outputs",
+        "errors",
+        "updated_at",
+        "finished_at"
+      ],
+      "realtime_log_files": [
+        "logs/mpr.stdout.log",
+        "logs/mpr.stderr.log"
+      ]
+    }
+  },
+  "safety": {
+    "writes_only_to_run_dir": true,
+    "modifies_patient_source_files": false,
+    "execution_required_for_prediction": true,
+    "forbid_manual_prediction": true,
+    "require_success_manifest_before_reporting_values": true
+  }
+}

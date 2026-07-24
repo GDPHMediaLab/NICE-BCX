@@ -1,0 +1,160 @@
+{
+  "schema_version": "medagent.skill_config.v1",
+  "skill_id": "ct_body_composition_type_classifier",
+  "skill_name": "ct_body_composition_type_classifier",
+  "skill_aliases": [
+    "ct-body-composition-type-classifier"
+  ],
+  "skill_version": "1.0.1",
+  "task_type": "body_composition_type_classification",
+  "description": "Classify SMVI, VAVI/VFVI, and SAVI Type I-VI from PRE/POST thoracic body composition metrics and patient sex.",
+  "entrypoints": {
+    "patient_wrapper": "scripts/ct_body_composition_type_classifier_wrapper.py",
+    "native_script": "scripts/run_classify.py"
+  },
+  "run_mode": "cli_args",
+  "phase": {
+    "default": "both",
+    "supported": [
+      "both"
+    ],
+    "description": "Type classification requires paired PRE and POST metrics, so patient-level execution only supports both."
+  },
+  "arguments": {
+    "required": [
+      "--run-dir",
+      "--sex",
+      "--height-cm",
+      "--pre-metrics-csv",
+      "--post-metrics-csv"
+    ],
+    "optional": [
+      "--patient-id",
+      "--run-id",
+      "--phase"
+    ]
+  },
+  "run_id": {
+    "source": "run_dir",
+    "pattern": "YYYYMMDD_HHMMSS_task_slug",
+    "regex": "^\\d{8}_\\d{6}_[a-z0-9_]+$",
+    "example": "20260612_180000_ct_body_composition_type_classifier",
+    "phase_suffix_rule": {
+      "both": "run_id must not end with _pre or _post"
+    },
+    "strict": false
+  },
+  "inputs": [
+    {
+      "role": "clinical_info",
+      "fields": [
+        "sex",
+        "height_cm"
+      ],
+      "source": "cli_arg",
+      "required": "all"
+    },
+    {
+      "role": "metrics_table",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "source": "cli_arg",
+      "required": "all",
+      "formats": [
+        ".csv"
+      ]
+    }
+  ],
+  "derived_features": {
+    "SMVI": "label1_muscle_volume_cm3 / height_m^2",
+    "VAVI": "label3_vat_volume_cm3 / height_m^2",
+    "SAVI": "label4_sat_volume_cm3 / height_m^2",
+    "source": "ct_bodycomp_metrics_thoracic CSV"
+  },
+  "outputs": [
+    {
+      "role": "body_composition_type_classification",
+      "path_template": "body_composition_type_classification.json",
+      "media_type": "application/json",
+      "downloadable": true
+    }
+  ],
+  "internal_outputs": {
+    "root": "_internal",
+    "prepared_input_template": "_internal/prepared_inputs",
+    "visible_by_default": false,
+    "may_be_deleted_after_success": false,
+    "manifest_outputs_may_reference_internal_files": false
+  },
+  "dependencies": [
+    "ct_bodycomp_metrics_thoracic"
+  ],
+  "manifest": {
+    "schema_version": "medagent.skill_manifest.v1",
+    "required_top_level_fields": [
+      "schema_version",
+      "skill_id",
+      "skill_version",
+      "task_type",
+      "patient_id",
+      "run_id",
+      "step_id",
+      "status",
+      "inputs",
+      "outputs",
+      "steps",
+      "progress",
+      "started_at",
+      "updated_at",
+      "finished_at"
+    ],
+    "status_values": [
+      "running",
+      "success",
+      "failed",
+      "cancelled"
+    ],
+    "output_required_fields": [
+      "role",
+      "path",
+      "name",
+      "media_type",
+      "downloadable"
+    ],
+    "monitoring": {
+      "file": "manifest.json",
+      "write_policy": "write at start, before classification, after classification, and on final success or failure",
+      "atomic_write": true,
+      "poll_fields": [
+        "status",
+        "summary",
+        "progress",
+        "steps",
+        "outputs",
+        "errors",
+        "updated_at",
+        "finished_at"
+      ],
+      "realtime_log_files": [
+        "logs/classification.stdout.log",
+        "logs/classification.stderr.log"
+      ],
+      "step_log_fields": [
+        "log_files",
+        "last_log_at",
+        "last_log_stream"
+      ]
+    }
+  },
+  "safety": {
+    "writes_only_to_run_dir": true,
+    "modifies_patient_source_files": false,
+    "requires_isolated_phase_outputs": true,
+    "execution_required_for_type_classification": true,
+    "type_value_source": "generated_json_only",
+    "forbid_manual_type_classification": true,
+    "require_success_manifest_before_reporting_values": true
+  }
+}

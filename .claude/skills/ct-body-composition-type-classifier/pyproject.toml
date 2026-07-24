@@ -1,0 +1,6 @@
+[project]
+name = "ct-body-composition-type-classifier"
+version = "0.1.0"
+description = "CT body composition type classification skill"
+requires-python = ">=3.9"
+dependencies = []

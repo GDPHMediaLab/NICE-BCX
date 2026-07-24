@@ -1,0 +1,123 @@
+{
+  "schema_version": "medagent.skill_config.v1",
+  "skill_id": "ct_lung_tumor_mpr_predict",
+  "skill_name": "ct_lung_tumor_mpr_predict",
+  "skill_aliases": [
+    "ct-lung-tumor-mpr-predict"
+  ],
+  "skill_version": "1.0.1",
+  "task_type": "lung_tumor_mpr_predict",
+  "description": "Extract tumor radiomics from PRE/POST CT and tumor masks and produce a tumor radiomics MPR score JSON.",
+  "entrypoints": {
+    "patient_wrapper": "scripts/ct_lung_tumor_mpr_predict_wrapper.py",
+    "native_script": "scripts/run_mpr_predict.py"
+  },
+  "run_mode": "cli_args",
+  "phase": {
+    "default": "both",
+    "supported": [
+      "pre",
+      "post",
+      "both"
+    ],
+    "description": "Defaults to paired PRE/POST when both CT and tumor masks are available; single phase is allowed only when explicitly requested or the other phase is unavailable."
+  },
+  "arguments": {
+    "required": [
+      "--run-dir"
+    ],
+    "optional": [
+      "--patient-id",
+      "--run-id",
+      "--phase",
+      "--pre-image",
+      "--pre-mask",
+      "--post-image",
+      "--post-mask"
+    ]
+  },
+  "run_id": {
+    "source": "run_dir",
+    "pattern": "YYYYMMDD_HHMMSS_task_slug",
+    "regex": "^\\d{8}_\\d{6}_[a-z0-9_]+$",
+    "example": "20260613_100000_ct_lung_tumor_mpr_predict",
+    "phase_suffix_rule": {
+      "both": "run_id must not end with _pre or _post",
+      "pre": "run_id must end with _pre",
+      "post": "run_id must end with _post"
+    },
+    "strict": false
+  },
+  "inputs": [
+    {
+      "role": "ct",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "source": "cli_arg",
+      "required": "paired_with_tumor_mask",
+      "formats": [
+        ".nii",
+        ".nii.gz"
+      ]
+    },
+    {
+      "role": "tumor_mask",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "source": "cli_arg",
+      "required": "paired_with_ct",
+      "formats": [
+        ".nii",
+        ".nii.gz"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "role": "tumor_radiomics_score_json",
+      "path_template": "tumor_radiomics_mpr_result.json",
+      "media_type": "application/json",
+      "downloadable": true
+    }
+  ],
+  "dependencies": [],
+  "manifest": {
+    "schema_version": "medagent.skill_manifest.v1",
+    "status_values": [
+      "running",
+      "success",
+      "failed",
+      "cancelled"
+    ],
+    "monitoring": {
+      "file": "manifest.json",
+      "atomic_write": true,
+      "poll_fields": [
+        "status",
+        "summary",
+        "progress",
+        "steps",
+        "outputs",
+        "errors",
+        "updated_at",
+        "finished_at"
+      ],
+      "realtime_log_files": [
+        "logs/tumor_mpr.stdout.log",
+        "logs/tumor_mpr.stderr.log"
+      ]
+    }
+  },
+  "safety": {
+    "writes_only_to_run_dir": true,
+    "modifies_patient_source_files": false,
+    "requires_isolated_phase_outputs": true,
+    "execution_required_for_prediction": true,
+    "forbid_manual_prediction": true,
+    "require_success_manifest_before_reporting_values": true
+  }
+}

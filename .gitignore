@@ -1,0 +1,10 @@
+archived/
+__pycache__/
+.venv/
+.DS_Store
+workspaces/
+runs/
+results/
+.vscode/
+.LLM_DO_NOT_READ_THIS/
+examples/

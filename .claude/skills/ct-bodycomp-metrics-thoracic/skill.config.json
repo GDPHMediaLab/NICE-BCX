@@ -1,0 +1,234 @@
+{
+  "schema_version": "medagent.skill_config.v1",
+  "skill_id": "ct_bodycomp_metrics_thoracic",
+  "skill_name": "ct_bodycomp_metrics_thoracic",
+  "skill_aliases": [
+    "ct-bodycomp-metrics-thoracic"
+  ],
+  "skill_version": "1.0.1",
+  "task_type": "body_composition_metrics",
+  "description": "Compute thoracic body composition metrics from PRE/POST CT, body composition masks, and spine masks.",
+  "entrypoints": {
+    "patient_wrapper": "scripts/ct_bodycomp_metrics_thoracic_wrapper.py",
+    "native_script": "scripts/run_ct_bodycomp_metrics_thoracic.py"
+  },
+  "run_mode": "cli_args",
+  "phase": {
+    "default": "both",
+    "supported": [
+      "pre",
+      "post",
+      "both"
+    ],
+    "description": "Patient-level execution defaults to both PRE and POST when CT, body composition mask, and spine mask are all available."
+  },
+  "arguments": {
+    "required": [
+      "--run-dir"
+    ],
+    "optional": [
+      "--patient-id",
+      "--run-id",
+      "--phase",
+      "--thoracic-start",
+      "--thoracic-end",
+      "--pre-ct",
+      "--pre-body-composition-mask",
+      "--pre-spine-mask",
+      "--post-ct",
+      "--post-body-composition-mask",
+      "--post-spine-mask"
+    ]
+  },
+  "run_id": {
+    "source": "run_dir",
+    "pattern": "YYYYMMDD_HHMMSS_task_slug",
+    "regex": "^\\d{8}_\\d{6}_[a-z0-9_]+$",
+    "example": "20260612_160000_ct_bodycomp_metrics_thoracic",
+    "phase_suffix_rule": {
+      "both": "run_id must not end with _pre or _post",
+      "pre": "run_id must end with _pre",
+      "post": "run_id must end with _post"
+    },
+    "strict": false
+  },
+  "inputs": [
+    {
+      "role": "ct",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "source": "cli_arg",
+      "required": "all",
+      "formats": [
+        ".nii",
+        ".nii.gz"
+      ]
+    },
+    {
+      "role": "body_composition_mask",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "source": "cli_arg",
+      "required": "all",
+      "formats": [
+        ".nii",
+        ".nii.gz"
+      ]
+    },
+    {
+      "role": "spine_mask",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "source": "cli_arg",
+      "required": "all",
+      "formats": [
+        ".nii",
+        ".nii.gz"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "role": "metrics_table",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "path_template": "{phase}_body_composition_metrics.csv",
+      "media_type": "text/csv",
+      "downloadable": true
+    },
+    {
+      "role": "metrics_report",
+      "phases": [
+        "pre",
+        "post"
+      ],
+      "path_template": "{phase}_body_composition_metrics.xlsx",
+      "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "downloadable": true
+    }
+  ],
+  "internal_outputs": {
+    "root": "_internal",
+    "prepared_input_template": "_internal/prepared_inputs/{phase}",
+    "raw_output_template": "_internal/raw_outputs/{phase}",
+    "visible_by_default": false,
+    "may_be_deleted_after_success": false,
+    "manifest_outputs_may_reference_internal_files": false
+  },
+  "dependencies": [
+    "body_composition_seg",
+    "spine_seg"
+  ],
+  "parameters": {
+    "thoracic_start": {
+      "default": "T1",
+      "allowed": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T8",
+        "T9",
+        "T10",
+        "T11",
+        "T12"
+      ]
+    },
+    "thoracic_end": {
+      "default": "T12",
+      "allowed": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T8",
+        "T9",
+        "T10",
+        "T11",
+        "T12"
+      ]
+    }
+  },
+  "manifest": {
+    "schema_version": "medagent.skill_manifest.v1",
+    "required_top_level_fields": [
+      "schema_version",
+      "skill_id",
+      "skill_version",
+      "task_type",
+      "patient_id",
+      "run_id",
+      "step_id",
+      "status",
+      "inputs",
+      "outputs",
+      "steps",
+      "progress",
+      "started_at",
+      "updated_at",
+      "finished_at"
+    ],
+    "status_values": [
+      "running",
+      "success",
+      "failed",
+      "cancelled"
+    ],
+    "output_required_fields": [
+      "role",
+      "phase",
+      "path",
+      "name",
+      "media_type",
+      "downloadable"
+    ],
+    "monitoring": {
+      "file": "manifest.json",
+      "write_policy": "write at start, before each phase, after each phase, and on final success or failure",
+      "atomic_write": true,
+      "poll_fields": [
+        "status",
+        "summary",
+        "progress",
+        "steps",
+        "outputs",
+        "errors",
+        "updated_at",
+        "finished_at"
+      ],
+      "realtime_log_files": [
+        "logs/{phase}.stdout.log",
+        "logs/{phase}.stderr.log"
+      ],
+      "step_log_fields": [
+        "log_files",
+        "last_log_at",
+        "last_log_stream"
+      ]
+    }
+  },
+  "safety": {
+    "writes_only_to_run_dir": true,
+    "modifies_patient_source_files": false,
+    "requires_isolated_phase_outputs": true,
+    "execution_required_for_metrics": true,
+    "metric_value_source": "generated_csv_or_xlsx_only",
+    "forbid_manual_metric_calculation": true,
+    "forbid_log_derived_metric_values": true,
+    "require_success_manifest_before_reporting_values": true
+  }
+}

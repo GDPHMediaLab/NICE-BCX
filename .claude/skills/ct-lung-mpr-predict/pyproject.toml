@@ -1,0 +1,13 @@
+[project]
+name = "ct-lung-mpr-predict"
+version = "0.1.0"
+description = "CT Lung MPR Prediction Skill"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy==2.2.6",
+    "pandas==2.3.3",
+    "scikit-learn==1.7.2",
+    "scipy==1.16.3",
+    "xgboost==3.2.0",
+    "joblib",
+]
