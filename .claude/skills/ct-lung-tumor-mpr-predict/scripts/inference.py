@@ -32,6 +32,26 @@ _MODEL_ALIASES: Dict[str, Dict[str, List[str]]] = {
 }
 
 
+def _resolve_device() -> torch.device:
+    """Use CUDA when available, unless NICE_BCX_DEVICE explicitly overrides it."""
+    requested = os.getenv("NICE_BCX_DEVICE", "auto").strip().lower()
+    if requested == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if requested == "cpu":
+        return torch.device("cpu")
+    if requested == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                "NICE_BCX_DEVICE=cuda was requested, but CUDA is not available. "
+                "Use NICE_BCX_DEVICE=cpu or install a CUDA-enabled PyTorch build."
+            )
+        return torch.device("cuda")
+    raise ValueError(
+        "NICE_BCX_DEVICE must be one of: auto, cpu, cuda; "
+        f"received {requested!r}."
+    )
+
+
 def _resolve_alias(
     expected_feat: str,
     available_keys: List[str],
@@ -104,12 +124,16 @@ class ModelInference:
             self.means[feat] = stats[feat].astype(np.float32)
             self.stds[feat] = stats[f"{feat}_std"].astype(np.float32)
 
-        # Build model
-        self.device = torch.device("cpu")
-        self.model = build_model(self.model_type, self.feat_dims, self.params)
+        # Always deserialize safely on CPU, then place both model and inputs on
+        # the selected inference device. This also supports CUDA checkpoints on
+        # machines where CUDA is unavailable.
+        self.device = _resolve_device()
+        self.model = build_model(
+            self.model_type, self.feat_dims, self.params
+        ).to(self.device)
         ckpt = torch.load(
             os.path.join(model_dir, f"{name}.pt"),
-            map_location=self.device, weights_only=False,
+            map_location="cpu", weights_only=False,
         )
         self.model.load_state_dict(ckpt)
         self.model.eval()
@@ -185,8 +209,12 @@ class ModelInference:
         self, features_input: Dict[str, np.ndarray | dict]
     ) -> float:
         arrays = self._reorder_features(features_input)
-        tensors = [torch.from_numpy(a).unsqueeze(0) for a in arrays]
-        mask = torch.ones(1, len(self.feat_dims), dtype=torch.bool)
+        tensors = [
+            torch.from_numpy(a).unsqueeze(0).to(self.device) for a in arrays
+        ]
+        mask = torch.ones(
+            1, len(self.feat_dims), dtype=torch.bool, device=self.device
+        )
         logits = self.model(tensors, mask)
         return torch.sigmoid(logits).item()
 
@@ -203,8 +231,13 @@ class ModelInference:
             for i, arr in enumerate(reordered):
                 batch_arrays[i].append(torch.from_numpy(arr))
 
-        batched = [torch.stack(a) for a in batch_arrays]
-        mask = torch.ones(len(features_list), len(self.feat_dims), dtype=torch.bool)
+        batched = [torch.stack(a).to(self.device) for a in batch_arrays]
+        mask = torch.ones(
+            len(features_list),
+            len(self.feat_dims),
+            dtype=torch.bool,
+            device=self.device,
+        )
         logits = self.model(batched, mask)
         return torch.sigmoid(logits).tolist()
 

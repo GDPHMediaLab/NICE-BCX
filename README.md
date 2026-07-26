@@ -24,6 +24,26 @@ We summarize the key contributions of this work in three parts: 1) volumetric bo
 ✔ **NICE-BCX Agent**
 - To facilitate direct clinical implementation, we developed the NICE-BCX as an interactive decision-support agent. The system is designed to enable the accurate and efficient quantification of body composition in clinical settings through an automated, AI-driven pipeline. By responding to natural language queries, the agent autonomously performs three-dimensional image segmentations, extracts multidimensional features, provides clinical interpretation, and generates a standardized analysis report. This comprehensive workflow not only facilitates the precise estimation of MPR probability and 1-year DFS risk but also potentially integrates into multidisciplinary team consultations to guide personalized treatment strategies.
 
+## Environment Setup
+
+NICE-BCX uses Python 3.11 and [uv](https://docs.astral.sh/uv/). Install one PyTorch variant; the CPU and GPU variants are mutually exclusive.
+
+### CPU
+
+```bash
+uv sync --extra cpu
+```
+
+### NVIDIA GPU (CUDA 12.8)
+
+Install this variant only on a machine with a compatible NVIDIA driver:
+
+```bash
+uv sync --extra gpu
+```
+
+The tumor-radiomics skill uses CUDA automatically when it is available, otherwise it falls back to CPU. Set `NICE_BCX_DEVICE=cpu` or `NICE_BCX_DEVICE=cuda` to override automatic selection; the latter fails fast when CUDA is unavailable.
+
 
 <!-- # Usage Guide
 

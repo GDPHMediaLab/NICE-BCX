@@ -8,3 +8,12 @@ results/
 .vscode/
 .LLM_DO_NOT_READ_THIS/
 examples/
+third_party/pyradiomics/build/
+third_party/pyradiomics/pyradiomics.egg-info/
+third_party/pyradiomics/bin/
+third_party/pyradiomics/data/
+third_party/pyradiomics/tests/
+third_party/pyradiomics/CONTRIBUTING.rst
+third_party/pyradiomics/PKG-INFO
+third_party/pyradiomics/README.md
+third_party/pyradiomics/requirements*.txt
